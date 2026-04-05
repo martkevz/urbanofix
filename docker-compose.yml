@@ -1,0 +1,44 @@
+services:
+  db:
+    image: postgis/postgis:16-3.4
+    container_name: urbanofix-db
+    environment:
+      POSTGRES_DB: ${DATASOURCE_URL}          
+      POSTGRES_USER: ${DB_APP_USERNAME}
+      POSTGRES_PASSWORD: ${DB_APP_PASSWORD} 
+    ports:
+      - "5432:5432"
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_APP_USERNAME} -d ${DATASOURCE_URL}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks:
+      - app-net
+    restart: unless-stopped
+
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: urbanofix-backend
+    env_file:
+      - ./.env
+
+    ports:
+      - "${SERVER_PORT}:${SERVER_PORT}"
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - app-net
+    restart: unless-stopped
+
+volumes:
+  db_data:
+
+networks:
+  app-net:
+    driver: bridge
